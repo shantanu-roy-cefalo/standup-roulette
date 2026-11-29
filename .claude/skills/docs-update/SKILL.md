@@ -35,7 +35,7 @@ The space has three pages. Do not create more pages.
 Ticket: <Jira link> | PR: <PR link>
 ```
 
-If an entry for this PR already exists, do not add a second one.
+The date is the PR's merge date in UTC, as GitHub reports it. If an entry for this PR already exists, do not add a second one.
 
 Keep the rest of each page as it is.
 
