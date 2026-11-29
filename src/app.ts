@@ -1,7 +1,7 @@
 import { drawWheel } from './draw';
 import { pickIndex } from './pick';
 import { startSpin } from './spin';
-import { finalAngle } from './wheel';
+import { nextTarget } from './wheel';
 
 export const APP_TITLE = 'Standup Roulette';
 export const EMPTY_MESSAGE = 'Add some names to get started';
@@ -79,8 +79,7 @@ export function render(
   button.addEventListener('click', () => {
     if (button.disabled) return;
     const winner = pickIndex(names.length, env.random);
-    // Start from the current angle; the target is always a whole number of turns ahead.
-    const target = rotation + finalAngle(winner, names.length) - (rotation % (2 * Math.PI));
+    const target = nextTarget(rotation, winner, names.length);
     button.disabled = true;
     result.textContent = '';
     startSpin({
@@ -93,6 +92,7 @@ export function render(
         if (ctx) drawWheel(ctx, names, rotation);
       },
       onDone: () => {
+        rotation %= 2 * Math.PI; // keep the angle small; the wheel looks the same
         result.textContent = `${names[winner].trim()} goes first!`;
         button.disabled = false;
       },

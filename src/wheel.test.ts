@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colorIndex, finalAngle, fitName, fontSizeFor, isUpsideDown, segmentAngles, segmentLayout, winnerAt } from './wheel';
+import { colorIndex, finalAngle, nextTarget, fitName, fontSizeFor, isUpsideDown, segmentAngles, segmentLayout, winnerAt } from './wheel';
 
 const FULL = 2 * Math.PI;
 
@@ -127,5 +127,23 @@ describe('finalAngle and winnerAt', () => {
   });
   it('always spins forward by at least the extra turns', () => {
     expect(finalAngle(5, 6, 5)).toBeGreaterThanOrEqual(5 * FULL);
+  });
+});
+
+describe('nextTarget', () => {
+  it('lands the winner under the pointer from any starting rotation', () => {
+    for (const count of [1, 2, 6, 7]) {
+      for (const start of [0, 0.3, 1, FULL, 3.7 * FULL, 12.345]) {
+        for (let w = 0; w < count; w++) {
+          const target = nextTarget(start, w, count);
+          expect(winnerAt(target, count)).toBe(w);
+        }
+      }
+    }
+  });
+  it('always turns forward by at least the extra turns minus one', () => {
+    for (const start of [0, 0.3, 5 * FULL + 1, 40.1]) {
+      expect(nextTarget(start, 3, 6) - start).toBeGreaterThan(4 * FULL);
+    }
   });
 });

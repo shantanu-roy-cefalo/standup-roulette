@@ -84,3 +84,8 @@ export function winnerAt(rotation: number, count: number): number {
   const turned = ((-rotation % FULL_CIRCLE) + FULL_CIRCLE) % FULL_CIRCLE;
   return Math.round(turned / size) % count;
 }
+
+/** Target rotation for a spin that starts at `current`: forward, ending with `winnerIndex` under the pointer. */
+export function nextTarget(current: number, winnerIndex: number, count: number): number {
+  return current - (current % FULL_CIRCLE) + finalAngle(winnerIndex, count);
+}
