@@ -1,7 +1,7 @@
 import { drawWheel } from './draw';
 import { pickIndex } from './pick';
 import { startSpin } from './spin';
-import { MAX_NAMES, MAX_NAME_LENGTH, addName, loadNames, removeName, saveNames, type NameStorage } from './names';
+import { MAX_NAMES, MAX_NAME_LENGTH, addName, buildShareUrl, loadNames, removeName, saveNames, type NameStorage } from './names';
 import { nextTarget } from './wheel';
 
 export const APP_TITLE = 'Standup Roulette';
@@ -91,7 +91,17 @@ export function render(
   list.className = 'names';
   list.style.cssText = 'list-style:none;padding:0;margin:16px auto;max-width:400px';
 
-  root.replaceChildren(heading, stage, button, result, form, error, list);
+  const share = document.createElement('button');
+  share.type = 'button';
+  share.className = 'share';
+  share.textContent = 'Copy share link';
+  share.style.cssText = 'display:block;margin:8px auto;padding:6px 16px;font-size:14px';
+  const shareStatus = document.createElement('p');
+  shareStatus.className = 'share-status';
+  shareStatus.setAttribute('aria-live', 'polite');
+  shareStatus.style.cssText = 'text-align:center;min-height:1.5em;margin:0;overflow-wrap:anywhere';
+
+  root.replaceChildren(heading, stage, button, result, form, error, list, share, shareStatus);
 
   function drawStage(): void {
     if (names.length === 0) {
@@ -156,6 +166,7 @@ export function render(
   function syncControls(): void {
     button.disabled = spinning || names.length < 2;
     add.disabled = spinning;
+    share.disabled = names.length === 0;
     input.disabled = spinning;
   }
 
@@ -164,6 +175,7 @@ export function render(
     saveNames(storage, names);
     result.textContent = '';
     error.textContent = '';
+    shareStatus.textContent = '';
     drawStage();
     drawList();
     syncControls();
@@ -186,6 +198,20 @@ export function render(
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
       submit();
+    }
+  });
+
+  share.addEventListener('click', () => {
+    const link = buildShareUrl(window.location.href, names);
+    const failed = (): void => {
+      shareStatus.textContent = `Could not copy. Copy this link: ${link}`;
+    };
+    try {
+      navigator.clipboard.writeText(link).then(() => {
+        shareStatus.textContent = 'Link copied.';
+      }, failed);
+    } catch {
+      failed();
     }
   });
 

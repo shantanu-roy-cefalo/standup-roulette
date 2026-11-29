@@ -58,3 +58,28 @@ export function saveNames(storage: NameStorage | null, names: string[]): void {
     // Storage can be full or blocked; the list still works for this visit.
   }
 }
+
+/**
+ * Reads the `names` query parameter. Returns null when it is missing or has no
+ * usable name, so the caller can fall back to the saved list. Invalid names
+ * (too long, duplicate, beyond the limit) are skipped, using the same rules as addName.
+ */
+export function parseNamesParam(search: string): string[] | null {
+  const raw = new URLSearchParams(search).get('names');
+  if (raw == null) return null;
+  let names: string[] = [];
+  for (const part of raw.split(',')) {
+    const r = addName(names, part);
+    if (r.ok) names = r.names;
+  }
+  return names.length > 0 ? names : null;
+}
+
+/** Builds a link to the same page that carries the given names. Commas inside a name become spaces. */
+export function buildShareUrl(pageUrl: string, names: string[]): string {
+  const url = new URL(pageUrl);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('names', names.map((n) => n.replace(/,/g, ' ').replace(/\s+/g, ' ').trim()).join(','));
+  return url.toString();
+}

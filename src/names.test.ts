@@ -4,6 +4,8 @@ import {
   MAX_NAME_LENGTH,
   STORAGE_KEY,
   addName,
+  buildShareUrl,
+  parseNamesParam,
   loadNames,
   removeName,
   saveNames,
@@ -116,5 +118,50 @@ describe('saveNames and loadNames', () => {
   it('returns a copy of the defaults', () => {
     const out = loadNames(memoryStorage(), DEFAULTS);
     expect(out).not.toBe(DEFAULTS);
+  });
+});
+
+describe('parseNamesParam', () => {
+  it('parses a normal comma-separated list', () => {
+    expect(parseNamesParam('?names=Ana,Ben,Chi')).toEqual(['Ana', 'Ben', 'Chi']);
+  });
+
+  it('returns null when the parameter is missing or empty', () => {
+    expect(parseNamesParam('')).toBeNull();
+    expect(parseNamesParam('?other=1')).toBeNull();
+    expect(parseNamesParam('?names=')).toBeNull();
+    expect(parseNamesParam('?names=,, ,')).toBeNull();
+  });
+
+  it('decodes encoded characters and trims', () => {
+    expect(parseNamesParam('?names=Jos%C3%A9%2C%20Li+Wei,%20Zo%C3%AB%20')).toEqual(['José', 'Li Wei', 'Zoë']);
+  });
+
+  it('drops duplicates ignoring case, and names that are too long', () => {
+    expect(parseNamesParam(`?names=Ana,ana,ANA,Ben,${'x'.repeat(MAX_NAME_LENGTH + 1)}`)).toEqual(['Ana', 'Ben']);
+  });
+
+  it('keeps at most MAX_NAMES names', () => {
+    const many = Array.from({ length: MAX_NAMES + 5 }, (_, i) => `n${i}`).join(',');
+    const out = parseNamesParam(`?names=${many}`);
+    expect(out).toHaveLength(MAX_NAMES);
+    expect(out?.[0]).toBe('n0');
+  });
+
+  it('keeps a name with HTML as plain text', () => {
+    expect(parseNamesParam('?names=%3Cb%3EAna%3C%2Fb%3E,Ben')).toEqual(['<b>Ana</b>', 'Ben']);
+  });
+});
+
+describe('buildShareUrl', () => {
+  it('puts the encoded names in the names parameter and replaces other query', () => {
+    expect(buildShareUrl('https://x.test/standup-roulette/?names=Old&a=1#h', ['Ana', 'Li, Wei', 'Zoë'])).toBe(
+      'https://x.test/standup-roulette/?names=Ana%2CLi+Wei%2CZo%C3%AB',
+    );
+  });
+
+  it('round-trips through parseNamesParam, dropping commas inside names', () => {
+    const url = new URL(buildShareUrl('https://x.test/p/', ['Ana', 'Ben']));
+    expect(parseNamesParam(url.search)).toEqual(['Ana', 'Ben']);
   });
 });
