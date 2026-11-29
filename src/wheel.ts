@@ -67,3 +67,20 @@ export function colorIndex(i: number, count: number, paletteSize: number): numbe
   if (count > 1 && i === count - 1 && index === 0 && paletteSize > 2) return 1;
   return index;
 }
+
+/**
+ * Final rotation that puts the middle of segment `winnerIndex` under the pointer,
+ * after `extraTurns` whole turns. Always at least `extraTurns` full turns forward.
+ */
+export function finalAngle(winnerIndex: number, count: number, extraTurns = 5): number {
+  const size = FULL_CIRCLE / Math.max(count, 1);
+  const offset = (FULL_CIRCLE - winnerIndex * size) % FULL_CIRCLE;
+  return extraTurns * FULL_CIRCLE + offset;
+}
+
+/** Index of the segment under the pointer for a given rotation. */
+export function winnerAt(rotation: number, count: number): number {
+  const size = FULL_CIRCLE / Math.max(count, 1);
+  const turned = ((-rotation % FULL_CIRCLE) + FULL_CIRCLE) % FULL_CIRCLE;
+  return Math.round(turned / size) % count;
+}
