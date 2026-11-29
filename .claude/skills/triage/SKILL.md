@@ -23,6 +23,8 @@ Look for findings in these categories:
 
 A finding needs evidence: a file, a line range, and a concrete way it goes wrong. Leave out anything you cannot show.
 
+Take each line range from the file itself, for example with `grep -n` on the function name, just before you file the ticket. Check that the range is inside the file's length and name the function next to it. Do not use line numbers from memory or from several files read together.
+
 ## 2. Remove duplicates
 
 1. Search Jira for **all** tickets in project `KAN`, in every status. Include **Done** and **Won't Do**.
