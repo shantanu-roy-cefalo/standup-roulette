@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_NAMES, EMPTY_MESSAGE, render } from './app';
+import { MAX_NAME_LENGTH, STORAGE_KEY, type NameStorage } from './names';
 
 describe('render', () => {
   it('puts the app title in a heading inside the root element', () => {
@@ -44,7 +45,7 @@ describe('spin', () => {
     };
     const root = document.createElement('main');
     render(root, DEFAULT_NAMES, env);
-    const button = root.querySelector('button') as HTMLButtonElement;
+    const button = root.querySelector('.spin') as HTMLButtonElement;
     const tick = (ms: number) => {
       time += ms;
       const cbs = [...pending.values()];
@@ -99,9 +100,214 @@ describe('spin', () => {
     expect(requested()).toBe(n);
   });
 
-  it('has no Spin button when there are no names', () => {
+  it('has a disabled Spin button when there are no names', () => {
     const root = document.createElement('main');
     render(root, []);
-    expect(root.querySelector('button')).toBeNull();
+    expect((root.querySelector('.spin') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('names list', () => {
+  const memory = (initial: Record<string, string> = {}): NameStorage & { data: Record<string, string> } => {
+    const data = { ...initial };
+    return {
+      data,
+      getItem: (k) => (k in data ? data[k] : null),
+      setItem: (k, v) => void (data[k] = v),
+    };
+  };
+  const setup = (storage = memory(), names?: string[]) => {
+    const root = document.createElement('main');
+    render(root, names, undefined, storage);
+    const input = root.querySelector('input') as HTMLInputElement;
+    const add = root.querySelector('.add') as HTMLButtonElement;
+    const spin = () => root.querySelector('.spin') as HTMLButtonElement;
+    const items = () => [...root.querySelectorAll('.names li')].map((li) => li.querySelector('.name')?.textContent);
+    const type = (v: string) => {
+      input.value = v;
+    };
+    return { root, input, add, spin, items, type, storage };
+  };
+
+  it('lists the default names when nothing is saved', () => {
+    expect(setup().items()).toEqual(DEFAULT_NAMES);
+  });
+
+  it('adds a name with the Add button, clears the input and redraws the wheel label', () => {
+    const { root, input, add, items, type } = setup();
+    type('  Gus ');
+    add.click();
+    expect(items()).toEqual([...DEFAULT_NAMES, 'Gus']);
+    expect(input.value).toBe('');
+    expect(root.querySelector('canvas')?.getAttribute('aria-label')).toBe('Wheel with 7 names');
+  });
+
+  it('adds a name with the Enter key', () => {
+    const { input, items, type } = setup();
+    type('Gus');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(items()).toContain('Gus');
+  });
+
+  it('shows a message and keeps the list for an empty, duplicate or too long name', () => {
+    const { root, add, items, type } = setup();
+    for (const [value, text] of [
+      ['  ', 'Type a name first'],
+      ['ana', 'is already in the list'],
+      ['x'.repeat(MAX_NAME_LENGTH + 1), `${MAX_NAME_LENGTH} characters`],
+    ]) {
+      type(value);
+      add.click();
+      expect(root.querySelector('.error')?.textContent).toContain(text);
+    }
+    expect(items()).toEqual(DEFAULT_NAMES);
+  });
+
+  it('clears the message after a name is added', () => {
+    const { root, add, type } = setup();
+    type('');
+    add.click();
+    type('Gus');
+    add.click();
+    expect(root.querySelector('.error')?.textContent ?? '').toBe('');
+  });
+
+  it('removes a name with its remove button', () => {
+    const { root, items } = setup();
+    (root.querySelectorAll('.names .remove')[1] as HTMLButtonElement).click();
+    expect(items()).toEqual(['Ana', 'Chi', 'Dara', 'Eli', 'Fay']);
+    expect(root.querySelector('canvas')?.getAttribute('aria-label')).toBe('Wheel with 5 names');
+  });
+
+  it('moves focus to a neighbouring remove button, or the input, after a removal', () => {
+    const { root, input } = setup(memory(), ['Ana', 'Ben']);
+    document.body.append(root);
+    (root.querySelectorAll('.names .remove')[0] as HTMLButtonElement).click();
+    expect(document.activeElement).toBe(root.querySelector('.names .remove'));
+    (root.querySelector('.names .remove') as HTMLButtonElement).click();
+    expect(document.activeElement).toBe(input);
+    root.remove();
+  });
+
+  it('clears an old error message when a name is removed', () => {
+    const { root, add, type } = setup();
+    type('ana');
+    add.click();
+    (root.querySelector('.names .remove') as HTMLButtonElement).click();
+    expect(root.querySelector('.error')?.textContent).toBe('');
+  });
+
+  it('disables Spin with exactly one name', () => {
+    expect(setup(memory(), ['Ana']).spin().disabled).toBe(true);
+  });
+
+  it('gives each remove button a label that names the person', () => {
+    const { root } = setup();
+    expect(root.querySelector('.names .remove')?.getAttribute('aria-label')).toBe('Remove Ana');
+  });
+
+  it('saves changes and loads them in a new render (reload)', () => {
+    const { add, type, storage, root } = setup();
+    type('Gus');
+    add.click();
+    (root.querySelector('.names .remove') as HTMLButtonElement).click();
+    expect(storage.data[STORAGE_KEY]).toBe(JSON.stringify(['Ben', 'Chi', 'Dara', 'Eli', 'Fay', 'Gus']));
+    expect(setup(storage).items()).toEqual(['Ben', 'Chi', 'Dara', 'Eli', 'Fay', 'Gus']);
+  });
+
+  it('falls back to the defaults for a corrupt saved value', () => {
+    expect(setup(memory({ [STORAGE_KEY]: '{bad' })).items()).toEqual(DEFAULT_NAMES);
+  });
+
+  it('shows the empty message and a disabled Spin when the last name is removed', () => {
+    const { root, spin } = setup(memory(), ['Ana']);
+    expect(spin().disabled).toBe(true);
+    (root.querySelector('.names .remove') as HTMLButtonElement).click();
+    expect(root.textContent).toContain(EMPTY_MESSAGE);
+    expect(root.querySelector('canvas')).toBeNull();
+    expect(spin().disabled).toBe(true);
+  });
+
+  it('enables Spin again once there are two names', () => {
+    const { add, spin, type } = setup(memory(), ['Ana']);
+    expect(spin().disabled).toBe(true);
+    type('Ben');
+    add.click();
+    expect(spin().disabled).toBe(false);
+  });
+
+  it('shows names as text, never as HTML', () => {
+    const { root, add, type, items } = setup();
+    type('<img src=x onerror=alert(1)>');
+    add.click();
+    expect(root.querySelector('.names img')).toBeNull();
+    expect(items()).toContain('<img src=x onerror=alert(1)>');
+  });
+
+  it('keeps the input and its text when the list changes', () => {
+    const { root, input } = setup();
+    input.value = 'half';
+    (root.querySelector('.names .remove') as HTMLButtonElement).click();
+    expect(root.querySelector('input')).toBe(input);
+    expect(input.value).toBe('half');
+  });
+
+  it('does not add a name when Enter confirms an IME composition', () => {
+    const { input, items, type } = setup();
+    type('Gus');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
+    expect(items()).toEqual(DEFAULT_NAMES);
+  });
+
+  it('locks Add and remove during a spin and unlocks them afterwards', () => {
+    const root = document.createElement('main');
+    let t = 0;
+    const pending: ((x: number) => void)[] = [];
+    render(root, ['Ana', 'Ben'], {
+      random: () => 0.5,
+      now: () => t,
+      raf: (cb) => (pending.push(cb), pending.length),
+      caf: () => {},
+    }, memory());
+    const input = root.querySelector('input') as HTMLInputElement;
+    const add = root.querySelector('.add') as HTMLButtonElement;
+    const names = () => [...root.querySelectorAll('.names .name')].map((n) => n.textContent);
+    const removes = () => [...root.querySelectorAll('.names .remove')] as HTMLButtonElement[];
+
+    (root.querySelector('.spin') as HTMLButtonElement).click();
+    expect(add.disabled).toBe(true);
+    expect(input.disabled).toBe(true);
+    expect(removes().every((b) => b.disabled)).toBe(true);
+
+    input.value = 'Cy';
+    add.click();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    removes().forEach((b) => b.click());
+    expect(names()).toEqual(['Ana', 'Ben']);
+
+    t = 10000;
+    pending.splice(0).forEach((cb) => cb(t));
+    expect(add.disabled).toBe(false);
+    expect(input.disabled).toBe(false);
+    expect(removes().every((b) => !b.disabled)).toBe(true);
+  });
+
+  it('winner still comes from the current list after an edit', () => {
+    const root = document.createElement('main');
+    let t = 0;
+    const pending: ((x: number) => void)[] = [];
+    render(root, ['Ana', 'Ben'], {
+      random: () => 0.99,
+      now: () => t,
+      raf: (cb) => (pending.push(cb), pending.length),
+      caf: () => {},
+    }, memory());
+    const input = root.querySelector('input') as HTMLInputElement;
+    input.value = 'Cy';
+    (root.querySelector('.add') as HTMLButtonElement).click();
+    (root.querySelector('.spin') as HTMLButtonElement).click();
+    t = 10000;
+    pending.splice(0).forEach((cb) => cb(t));
+    expect(root.querySelector('.result')?.textContent).toBe('Cy goes first!');
   });
 });

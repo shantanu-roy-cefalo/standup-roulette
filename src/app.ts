@@ -1,6 +1,7 @@
 import { drawWheel } from './draw';
 import { pickIndex } from './pick';
 import { startSpin } from './spin';
+import { MAX_NAMES, MAX_NAME_LENGTH, addName, loadNames, removeName, saveNames, type NameStorage } from './names';
 import { nextTarget } from './wheel';
 
 export const APP_TITLE = 'Standup Roulette';
@@ -24,44 +25,41 @@ const browserEnv = (): Env => ({
   caf: (id) => cancelAnimationFrame(id),
 });
 
+const ERRORS = {
+  empty: 'Type a name first.',
+  duplicate: 'That name is already in the list.',
+  'too-long': `A name can have at most ${MAX_NAME_LENGTH} characters.`,
+  full: `The list can have at most ${MAX_NAMES} names.`,
+} as const;
+
+const browserStorage = (): NameStorage | null => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+};
+
 export function render(
   root: HTMLElement,
-  names: string[] = DEFAULT_NAMES,
+  initial?: string[],
   env: Env = browserEnv(),
+  storage: NameStorage | null = browserStorage(),
 ): void {
+  let names = initial ? [...initial] : loadNames(storage, DEFAULT_NAMES);
+  let rotation = 0;
+  let spinning = false;
+  let ctx: CanvasRenderingContext2D | null = null;
+
   const heading = document.createElement('h1');
   heading.textContent = APP_TITLE;
 
-  if (names.length === 0) {
-    const message = document.createElement('p');
-    message.className = 'empty';
-    message.textContent = EMPTY_MESSAGE;
-    root.replaceChildren(heading, message);
-    return;
-  }
-
-  const wrap = document.createElement('div');
-  wrap.className = 'wheel-wrap';
-  wrap.style.cssText = `position:relative;width:${WHEEL_SIZE}px;max-width:100%;margin:0 auto;padding-top:28px;box-sizing:border-box`;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = WHEEL_SIZE;
-  canvas.height = WHEEL_SIZE;
-  canvas.style.cssText = 'display:block;width:100%;height:auto';
-  canvas.setAttribute('aria-label', `Wheel with ${names.length} names`);
-
-  const pointer = document.createElement('div');
-  pointer.className = 'pointer';
-  pointer.setAttribute('aria-hidden', 'true');
-  pointer.style.cssText =
-    'position:absolute;top:0;left:50%;transform:translateX(-50%);width:0;height:0;' +
-    'border-left:14px solid transparent;border-right:14px solid transparent;' +
-    'border-top:28px solid #222';
-
-  wrap.append(canvas, pointer);
+  const stage = document.createElement('div');
+  stage.className = 'stage';
 
   const button = document.createElement('button');
   button.type = 'button';
+  button.className = 'spin';
   button.textContent = 'Spin';
   button.style.cssText = 'display:block;margin:16px auto;padding:8px 24px;font-size:18px';
 
@@ -70,18 +68,136 @@ export function render(
   result.setAttribute('aria-live', 'polite');
   result.style.cssText = 'text-align:center;font-size:20px;font-weight:bold;min-height:1.5em';
 
-  root.replaceChildren(heading, wrap, button, result);
+  const form = document.createElement('form');
+  form.style.cssText = 'display:flex;gap:8px;justify-content:center;margin:16px auto;max-width:400px';
+  form.noValidate = true;
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = 'Add a name';
+  input.setAttribute('aria-label', 'Name to add');
+  input.style.cssText = 'flex:1;min-width:0;padding:6px 8px;font-size:16px';
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'add';
+  add.textContent = 'Add';
+  form.append(input, add);
 
-  const ctx = canvas.getContext('2d');
-  let rotation = 0;
-  if (ctx) drawWheel(ctx, names, rotation);
+  const error = document.createElement('p');
+  error.className = 'error';
+  error.setAttribute('role', 'alert');
+  error.style.cssText = 'text-align:center;color:#b00020;min-height:1.5em;margin:0';
+
+  const list = document.createElement('ul');
+  list.className = 'names';
+  list.style.cssText = 'list-style:none;padding:0;margin:16px auto;max-width:400px';
+
+  root.replaceChildren(heading, stage, button, result, form, error, list);
+
+  function drawStage(): void {
+    if (names.length === 0) {
+      ctx = null;
+      const message = document.createElement('p');
+      message.className = 'empty';
+      message.textContent = EMPTY_MESSAGE;
+      stage.replaceChildren(message);
+      return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'wheel-wrap';
+    wrap.style.cssText = `position:relative;width:${WHEEL_SIZE}px;max-width:100%;margin:0 auto;padding-top:28px;box-sizing:border-box`;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = WHEEL_SIZE;
+    canvas.height = WHEEL_SIZE;
+    canvas.style.cssText = 'display:block;width:100%;height:auto';
+    canvas.setAttribute('aria-label', `Wheel with ${names.length} names`);
+
+    const pointer = document.createElement('div');
+    pointer.className = 'pointer';
+    pointer.setAttribute('aria-hidden', 'true');
+    pointer.style.cssText =
+      'position:absolute;top:0;left:50%;transform:translateX(-50%);width:0;height:0;' +
+      'border-left:14px solid transparent;border-right:14px solid transparent;' +
+      'border-top:28px solid #222';
+
+    wrap.append(canvas, pointer);
+    stage.replaceChildren(wrap);
+    ctx = canvas.getContext('2d');
+    if (ctx) drawWheel(ctx, names, rotation);
+  }
+
+  function drawList(): void {
+    list.replaceChildren(
+      ...names.map((name, i) => {
+        const li = document.createElement('li');
+        li.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 0';
+        const label = document.createElement('span');
+        label.className = 'name';
+        label.textContent = name;
+        label.style.cssText = 'overflow-wrap:anywhere';
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'remove';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', `Remove ${name}`);
+        remove.disabled = spinning;
+        remove.addEventListener('click', () => {
+          if (spinning) return;
+          change(removeName(names, i));
+          const buttons = list.querySelectorAll<HTMLButtonElement>('.remove');
+          (buttons[Math.min(i, buttons.length - 1)] ?? input).focus();
+        });
+        li.append(label, remove);
+        return li;
+      }),
+    );
+  }
+
+  function syncControls(): void {
+    button.disabled = spinning || names.length < 2;
+    add.disabled = spinning;
+    input.disabled = spinning;
+  }
+
+  function change(next: string[]): void {
+    names = next;
+    saveNames(storage, names);
+    result.textContent = '';
+    error.textContent = '';
+    drawStage();
+    drawList();
+    syncControls();
+  }
+
+  function submit(): void {
+    if (spinning) return;
+    const r = addName(names, input.value);
+    if (!r.ok) {
+      error.textContent = ERRORS[r.reason];
+      return;
+    }
+    input.value = '';
+    change(r.names);
+  }
+
+  add.addEventListener('click', submit);
+  form.addEventListener('submit', (e) => e.preventDefault());
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      submit();
+    }
+  });
 
   button.addEventListener('click', () => {
     if (button.disabled) return;
     const winner = pickIndex(names.length, env.random);
     const target = nextTarget(rotation, winner, names.length);
-    button.disabled = true;
+    const winnerName = names[winner].trim();
+    spinning = true;
     result.textContent = '';
+    drawList();
+    syncControls();
     startSpin({
       from: rotation,
       to: target,
@@ -93,9 +209,15 @@ export function render(
       },
       onDone: () => {
         rotation %= 2 * Math.PI; // keep the angle small; the wheel looks the same
-        result.textContent = `${names[winner].trim()} goes first!`;
-        button.disabled = false;
+        result.textContent = `${winnerName} goes first!`;
+        spinning = false;
+        drawList();
+        syncControls();
       },
     });
   });
+
+  drawStage();
+  drawList();
+  syncControls();
 }
