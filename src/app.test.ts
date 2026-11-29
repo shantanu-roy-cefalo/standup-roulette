@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_NAMES, EMPTY_MESSAGE, render } from './app';
+import { DEFAULT_NAMES, EMPTY_MESSAGE, render, type Env } from './app';
 import { MAX_NAME_LENGTH, STORAGE_KEY, type NameStorage } from './names';
 import { HISTORY_KEY } from './history';
 
@@ -34,7 +34,7 @@ describe('spin', () => {
     let id = 0;
     const pending = new Map<number, (t: number) => void>();
     let requested = 0;
-    const env = {
+    const env: Env = {
       random,
       now: () => time,
       raf: (cb: (t: number) => void) => {
@@ -103,7 +103,7 @@ describe('spin', () => {
 
   it('finishes in under one second when the user prefers reduced motion', () => {
     const { root, button, tick, env } = setup();
-    (env as { reducedMotion?: () => boolean }).reducedMotion = () => true;
+    env.reducedMotion = () => true;
     button.click();
     tick(999);
     expect(root.querySelector('.result')?.textContent).toBe('Dara goes first!');
@@ -444,5 +444,34 @@ describe('winner history', () => {
   it('ignores bad saved history', () => {
     const { entries } = setup(memory({ [HISTORY_KEY]: 'nope' }));
     expect(entries()).toEqual([]);
+  });
+});
+
+describe('high-density screens', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('sizes the canvas bitmap by the pixel ratio and draws at that scale, also during a spin', () => {
+    vi.stubGlobal('devicePixelRatio', 2);
+    const calls: number[] = [];
+    const ctx = new Proxy(
+      { canvas: { width: 800, height: 800 }, setTransform: (a: number) => calls.push(a) },
+      { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : () => {}), set: () => true },
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    let time = 0;
+    const frame: { cb?: (t: number) => void } = {};
+    const env: Env = { random: () => 0.5, now: () => time, raf: (f) => ((frame.cb = f), 1), caf: () => {} };
+    const root = document.createElement('main');
+    render(root, DEFAULT_NAMES, env);
+    const canvas = root.querySelector('canvas') as HTMLCanvasElement;
+    expect([canvas.width, canvas.height]).toEqual([800, 800]);
+    expect(calls).toEqual([2]);
+    (root.querySelector('.spin') as HTMLButtonElement).click();
+    time = 1000;
+    frame.cb?.(time);
+    expect(calls).toEqual([2, 2]);
   });
 });
