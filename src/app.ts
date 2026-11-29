@@ -1,12 +1,34 @@
 import { drawWheel } from './draw';
+import { pickIndex } from './pick';
+import { startSpin } from './spin';
+import { nextTarget } from './wheel';
 
 export const APP_TITLE = 'Standup Roulette';
 export const EMPTY_MESSAGE = 'Add some names to get started';
 export const DEFAULT_NAMES = ['Ana', 'Ben', 'Chi', 'Dara', 'Eli', 'Fay'];
 
 const WHEEL_SIZE = 400;
+const SPIN_MS = 4000;
 
-export function render(root: HTMLElement, names: string[] = DEFAULT_NAMES): void {
+export interface Env {
+  random: () => number;
+  now: () => number;
+  raf: (cb: (time: number) => void) => number;
+  caf: (id: number) => void;
+}
+
+const browserEnv = (): Env => ({
+  random: Math.random,
+  now: () => performance.now(),
+  raf: (cb) => requestAnimationFrame(cb),
+  caf: (id) => cancelAnimationFrame(id),
+});
+
+export function render(
+  root: HTMLElement,
+  names: string[] = DEFAULT_NAMES,
+  env: Env = browserEnv(),
+): void {
   const heading = document.createElement('h1');
   heading.textContent = APP_TITLE;
 
@@ -37,8 +59,43 @@ export function render(root: HTMLElement, names: string[] = DEFAULT_NAMES): void
     'border-top:28px solid #222';
 
   wrap.append(canvas, pointer);
-  root.replaceChildren(heading, wrap);
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Spin';
+  button.style.cssText = 'display:block;margin:16px auto;padding:8px 24px;font-size:18px';
+
+  const result = document.createElement('p');
+  result.className = 'result';
+  result.setAttribute('aria-live', 'polite');
+  result.style.cssText = 'text-align:center;font-size:20px;font-weight:bold;min-height:1.5em';
+
+  root.replaceChildren(heading, wrap, button, result);
 
   const ctx = canvas.getContext('2d');
-  if (ctx) drawWheel(ctx, names, 0);
+  let rotation = 0;
+  if (ctx) drawWheel(ctx, names, rotation);
+
+  button.addEventListener('click', () => {
+    if (button.disabled) return;
+    const winner = pickIndex(names.length, env.random);
+    const target = nextTarget(rotation, winner, names.length);
+    button.disabled = true;
+    result.textContent = '';
+    startSpin({
+      from: rotation,
+      to: target,
+      duration: SPIN_MS,
+      ...env,
+      onFrame: (angle) => {
+        rotation = angle;
+        if (ctx) drawWheel(ctx, names, rotation);
+      },
+      onDone: () => {
+        rotation %= 2 * Math.PI; // keep the angle small; the wheel looks the same
+        result.textContent = `${names[winner].trim()} goes first!`;
+        button.disabled = false;
+      },
+    });
+  });
 }

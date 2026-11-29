@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colorIndex, fitName, fontSizeFor, isUpsideDown, segmentAngles, segmentLayout } from './wheel';
+import { colorIndex, finalAngle, nextTarget, fitName, fontSizeFor, isUpsideDown, segmentAngles, segmentLayout, winnerAt } from './wheel';
 
 const FULL = 2 * Math.PI;
 
@@ -102,6 +102,48 @@ describe('colorIndex', () => {
       for (let i = 0; i < n; i++) {
         expect(idx[i]).not.toBe(idx[(i + 1) % n]);
       }
+    }
+  });
+});
+
+describe('finalAngle and winnerAt', () => {
+  it('puts the winner under the pointer for every index and count', () => {
+    for (const count of [1, 2, 3, 6, 7, 12]) {
+      for (let i = 0; i < count; i++) {
+        expect(winnerAt(finalAngle(i, count), count)).toBe(i);
+      }
+    }
+  });
+  it('lands on the middle of the winner segment', () => {
+    const layout = segmentLayout(6, finalAngle(2, 6));
+    const norm = (a: number) => ((a % FULL) + FULL) % FULL;
+    expect(norm(layout[2].mid)).toBeCloseTo(norm(-Math.PI / 2));
+  });
+  it('gives index 0 only whole turns', () => {
+    expect(finalAngle(0, 6, 5) / FULL).toBeCloseTo(5);
+  });
+  it('turns the wheel by whole extra turns plus the offset for the winner', () => {
+    expect(finalAngle(1, 4, 3)).toBeCloseTo(3 * FULL + (FULL - FULL / 4));
+  });
+  it('always spins forward by at least the extra turns', () => {
+    expect(finalAngle(5, 6, 5)).toBeGreaterThanOrEqual(5 * FULL);
+  });
+});
+
+describe('nextTarget', () => {
+  it('lands the winner under the pointer from any starting rotation', () => {
+    for (const count of [1, 2, 6, 7]) {
+      for (const start of [0, 0.3, 1, FULL, 3.7 * FULL, 12.345]) {
+        for (let w = 0; w < count; w++) {
+          const target = nextTarget(start, w, count);
+          expect(winnerAt(target, count)).toBe(w);
+        }
+      }
+    }
+  });
+  it('always turns forward by at least the extra turns minus one', () => {
+    for (const start of [0, 0.3, 5 * FULL + 1, 40.1]) {
+      expect(nextTarget(start, 3, 6) - start).toBeGreaterThan(4 * FULL);
     }
   });
 });
