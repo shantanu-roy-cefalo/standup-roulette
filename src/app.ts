@@ -1,6 +1,6 @@
 import { drawWheel } from './draw';
 import { pickIndex } from './pick';
-import { startSpin } from './spin';
+import { spinDuration, startSpin } from './spin';
 import { MAX_NAMES, MAX_NAME_LENGTH, addName, buildShareUrl, loadNames, removeName, saveNames, type NameStorage } from './names';
 import { nextTarget } from './wheel';
 import { addEntry, clearHistory, formatEntry, loadHistory, saveHistory } from './history';
@@ -10,7 +10,6 @@ export const EMPTY_MESSAGE = 'Add some names to get started';
 export const DEFAULT_NAMES = ['Ana', 'Ben', 'Chi', 'Dara', 'Eli', 'Fay'];
 
 const WHEEL_SIZE = 400;
-const SPIN_MS = 4000;
 
 export interface Env {
   random: () => number;
@@ -19,6 +18,8 @@ export interface Env {
   date?: () => number;
   raf: (cb: (time: number) => void) => number;
   caf: (id: number) => void;
+  /** True when the user prefers reduced motion. */
+  reducedMotion?: () => boolean;
 }
 
 const browserEnv = (): Env => ({
@@ -27,6 +28,7 @@ const browserEnv = (): Env => ({
   date: () => Date.now(),
   raf: (cb) => requestAnimationFrame(cb),
   caf: (id) => cancelAnimationFrame(id),
+  reducedMotion: () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
 });
 
 const ERRORS = {
@@ -55,6 +57,7 @@ export function render(
   let rotation = 0;
   let spinning = false;
   let ctx: CanvasRenderingContext2D | null = null;
+  let canvasScale = 1;
 
   const heading = document.createElement('h1');
   heading.textContent = APP_TITLE;
@@ -66,21 +69,17 @@ export function render(
   button.type = 'button';
   button.className = 'spin';
   button.textContent = 'Spin';
-  button.style.cssText = 'display:block;margin:16px auto;padding:8px 24px;font-size:18px';
 
   const result = document.createElement('p');
   result.className = 'result';
   result.setAttribute('aria-live', 'polite');
-  result.style.cssText = 'text-align:center;font-size:20px;font-weight:bold;min-height:1.5em';
 
   const form = document.createElement('form');
-  form.style.cssText = 'display:flex;gap:8px;justify-content:center;margin:16px auto;max-width:400px';
   form.noValidate = true;
   const input = document.createElement('input');
   input.type = 'text';
   input.placeholder = 'Add a name';
   input.setAttribute('aria-label', 'Name to add');
-  input.style.cssText = 'flex:1;min-width:0;padding:6px 8px;font-size:16px';
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'add';
@@ -90,35 +89,38 @@ export function render(
   const error = document.createElement('p');
   error.className = 'error';
   error.setAttribute('role', 'alert');
-  error.style.cssText = 'text-align:center;color:#b00020;min-height:1.5em;margin:0';
 
   const list = document.createElement('ul');
   list.className = 'names';
-  list.style.cssText = 'list-style:none;padding:0;margin:16px auto;max-width:400px';
 
   const share = document.createElement('button');
   share.type = 'button';
   share.className = 'share';
   share.textContent = 'Copy share link';
-  share.style.cssText = 'display:block;margin:8px auto;padding:6px 16px;font-size:14px';
   const shareStatus = document.createElement('p');
   shareStatus.className = 'share-status';
   shareStatus.setAttribute('aria-live', 'polite');
-  shareStatus.style.cssText = 'text-align:center;min-height:1.5em;margin:0;overflow-wrap:anywhere';
 
   const historyTitle = document.createElement('h2');
   historyTitle.textContent = 'Last winners';
-  historyTitle.style.cssText = 'text-align:center;font-size:18px;margin:24px 0 8px';
   const historyList = document.createElement('ul');
   historyList.className = 'history';
-  historyList.style.cssText = 'list-style:none;padding:0;margin:8px auto;max-width:400px;text-align:center';
   const clear = document.createElement('button');
   clear.type = 'button';
   clear.className = 'clear-history';
   clear.textContent = 'Clear history';
-  clear.style.cssText = 'display:block;margin:8px auto;padding:6px 16px;font-size:14px';
 
-  root.replaceChildren(heading, stage, button, result, form, error, list, share, shareStatus, historyTitle, historyList, clear);
+  const wheelCol = document.createElement('section');
+  wheelCol.className = 'wheel-col';
+  wheelCol.append(stage, button, result);
+  const sideCol = document.createElement('section');
+  sideCol.className = 'side-col';
+  sideCol.append(form, error, list, share, shareStatus, historyTitle, historyList, clear);
+  const layout = document.createElement('div');
+  layout.className = 'layout';
+  layout.append(wheelCol, sideCol);
+
+  root.replaceChildren(heading, layout);
 
   function drawStage(): void {
     if (names.length === 0) {
@@ -131,37 +133,32 @@ export function render(
     }
     const wrap = document.createElement('div');
     wrap.className = 'wheel-wrap';
-    wrap.style.cssText = `position:relative;width:${WHEEL_SIZE}px;max-width:100%;margin:0 auto;padding-top:28px;box-sizing:border-box`;
 
+    const scale = Math.max(1, Math.round(window.devicePixelRatio || 1));
+    canvasScale = scale;
     const canvas = document.createElement('canvas');
-    canvas.width = WHEEL_SIZE;
-    canvas.height = WHEEL_SIZE;
-    canvas.style.cssText = 'display:block;width:100%;height:auto';
+    // Draw at the screen's pixel density so the wheel stays sharp.
+    canvas.width = WHEEL_SIZE * scale;
+    canvas.height = WHEEL_SIZE * scale;
     canvas.setAttribute('aria-label', `Wheel with ${names.length} names`);
 
     const pointer = document.createElement('div');
     pointer.className = 'pointer';
     pointer.setAttribute('aria-hidden', 'true');
-    pointer.style.cssText =
-      'position:absolute;top:0;left:50%;transform:translateX(-50%);width:0;height:0;' +
-      'border-left:14px solid transparent;border-right:14px solid transparent;' +
-      'border-top:28px solid #222';
 
     wrap.append(canvas, pointer);
     stage.replaceChildren(wrap);
     ctx = canvas.getContext('2d');
-    if (ctx) drawWheel(ctx, names, rotation);
+    if (ctx) drawWheel(ctx, names, rotation, scale);
   }
 
   function drawList(): void {
     list.replaceChildren(
       ...names.map((name, i) => {
         const li = document.createElement('li');
-        li.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 0';
         const label = document.createElement('span');
         label.className = 'name';
         label.textContent = name;
-        label.style.cssText = 'overflow-wrap:anywhere';
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'remove';
@@ -185,7 +182,6 @@ export function render(
       ...history.map((entry) => {
         const li = document.createElement('li');
         li.textContent = formatEntry(entry);
-        li.style.cssText = 'overflow-wrap:anywhere;padding:2px 0';
         return li;
       }),
     );
@@ -256,11 +252,11 @@ export function render(
     startSpin({
       from: rotation,
       to: target,
-      duration: SPIN_MS,
+      duration: spinDuration(env.reducedMotion?.() ?? false),
       ...env,
       onFrame: (angle) => {
         rotation = angle;
-        if (ctx) drawWheel(ctx, names, rotation);
+        if (ctx) drawWheel(ctx, names, rotation, canvasScale);
       },
       onDone: () => {
         rotation %= 2 * Math.PI; // keep the angle small; the wheel looks the same

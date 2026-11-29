@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeOut, startSpin } from './spin';
+import { REDUCED_SPIN_MS, SPIN_MS, easeOut, spinDuration, startSpin } from './spin';
 
 function fakeClock() {
   let time = 0;
@@ -68,5 +68,18 @@ describe('startSpin', () => {
     startSpin({ from: 0, to: 10, duration: 4000, ...clock, onFrame: () => {}, onDone: () => {} });
     clock.tick(1000);
     expect(clock.pending).toBe(1);
+  });
+});
+
+describe('spinDuration', () => {
+  it('is the normal length by default', () => {
+    expect(spinDuration(false)).toBe(SPIN_MS);
+    expect(SPIN_MS).toBe(4000);
+  });
+
+  it('is under one second when the user prefers reduced motion', () => {
+    expect(spinDuration(true)).toBe(REDUCED_SPIN_MS);
+    expect(REDUCED_SPIN_MS).toBeGreaterThan(0);
+    expect(REDUCED_SPIN_MS).toBeLessThan(1000);
   });
 });

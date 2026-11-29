@@ -18,6 +18,7 @@ function mockCtx() {
     save: vi.fn(),
     restore: vi.fn(),
     translate: vi.fn(),
+    setTransform: vi.fn(),
     rotate: vi.fn(),
     fillText: vi.fn((t: string) => texts.push(t)),
     fillStyle: '',
@@ -46,9 +47,31 @@ describe('drawWheel', () => {
     expect(texts[0].endsWith('…')).toBe(true);
   });
 
+  it('draws in CSS pixels on a high-density canvas', () => {
+    const { ctx, raw } = mockCtx();
+    raw.canvas.width = 800;
+    raw.canvas.height = 800;
+    drawWheel(ctx, ['Ana', 'Ben'], 0, 2);
+    expect(raw.setTransform).toHaveBeenCalledWith(2, 0, 0, 2, 0, 0);
+    expect(raw.arc.mock.calls[0].slice(0, 3)).toEqual([200, 200, 196]);
+  });
+
   it('draws nothing for an empty list', () => {
     const { ctx, texts } = mockCtx();
     drawWheel(ctx, [], 0);
     expect(texts).toEqual([]);
+  });
+});
+
+describe('PALETTE', () => {
+  const luminance = (hex: string): number => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+
+  it('gives white labels at least 4.5:1 contrast (WCAG AA) on every segment colour', () => {
+    for (const colour of PALETTE) {
+      expect(1.05 / (luminance(colour) + 0.05), colour).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
