@@ -11,7 +11,7 @@ Input: one Jira ticket key, for example `KAN-12`.
 
 1. Read the ticket through the Atlassian connector: summary, description, acceptance criteria, comments.
 2. Confirm the status is **Ready for Claude**. If it is not, stop. Change nothing and report the status you found.
-3. Move the ticket to **In Progress**.
+3. Move the ticket to **In Progress**. Send the "picked up" Slack update from `CLAUDE.md`.
 4. Look for an open pull request for this ticket: a PR link in the ticket comments, or an open PR whose title starts with the ticket key. If one exists, this is a review-fix run. Go to "Review-fix run" below and skip sections 3 to 7.
 
 ## 2. Decide if you can build it
@@ -98,7 +98,7 @@ Open one PR against `main`. Do not merge it.
    - the PR link and a one-line summary;
    - each screenshot, embedded inline with its file ID, with a one-line caption above it that says what the user did and what the screenshot shows;
    - the acceptance-criteria list from the PR.
-3. Move the ticket to **In Review**.
+3. Move the ticket to **In Review**. Send the "in review" Slack update from `CLAUDE.md`.
 
 If the upload operation is missing or an upload fails, do not stop. Post the comment without the images, and write "Screenshots: not attached, <reason>" in the comment and in the PR body.
 
@@ -114,7 +114,7 @@ A person moved the ticket back to **Ready for Claude** after a review. Fix the r
 6. If a fix changed what a user sees, repeat section 4 and attach the new screenshot to the ticket.
 7. Push the fixes to the same branch as new commits. Do not force-push.
 8. Post one comment on the PR that lists each finding with "Fixed in <commit>" or "Not changed: <reason>", and the new test and build results.
-9. Add a comment on the Jira ticket: "Review findings addressed in <PR link>." Move the ticket to **In Review**.
+9. Add a comment on the Jira ticket: "Review findings addressed in <PR link>." Move the ticket to **In Review**. Send the "in review" Slack update from `CLAUDE.md`.
 
 If the PR has no review comments from the repository owner, change nothing in the repo, say so in a Jira comment, and move the ticket back to **In Review**.
 

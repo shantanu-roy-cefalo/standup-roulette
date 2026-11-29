@@ -31,7 +31,24 @@ A spinning wheel that picks who speaks first at standup.
 - Statuses: Proposed, Ready for Claude, In Progress, In Review, Done, Won't Do, Needs Info.
 - Only a person moves a ticket to Ready for Claude. From Proposed, that move is the approval to build. From In Review, it is the approval to fix the review findings on the open PR.
 - Confluence space "Standup Roulette" has three pages: Overview, Features, Changelog.
-- Slack: automated posts go to the destination that the task prompt names. With none named, they go as a direct message to the account the Slack connector is signed in as.
+- Live app: https://shantanu-roy-cefalo.github.io/standup-roulette/
+
+## Slack updates
+
+Automated tasks report progress in Slack. Send each update to the destination that the task prompt names. With none named, send it as a direct message to the account the Slack connector is signed in as. Do not post anywhere else.
+
+Send one short message per event, with links:
+
+| Event | Sent by | Message |
+|---|---|---|
+| Picked up | `build-ticket`, after the move to In Progress | `Picked up <ticket link>: <summary>` |
+| In review | `build-ticket`, after the move to In Review | `<ticket link> is ready for review: <PR link>` |
+| Merged | `docs-update`, at the start | `<ticket link> is merged: <PR link>. The app updates in about a minute: <live app link>` |
+| Docs updated | `docs-update`, at the end | `Docs updated for <ticket link>: <link to each Confluence page changed>` |
+
+For a review-fix run, say so: `Picked up <ticket link> again to fix review findings` and `<ticket link> is back in review: <PR link>`.
+
+A Slack update never blocks the work. If the Slack connector is missing or a message fails, continue and say so in your final report.
 
 ## Pull requests
 
