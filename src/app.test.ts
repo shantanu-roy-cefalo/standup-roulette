@@ -101,6 +101,15 @@ describe('spin', () => {
     expect(requested()).toBe(n);
   });
 
+  it('finishes in under one second when the user prefers reduced motion', () => {
+    const { root, button, tick, env } = setup();
+    (env as { reducedMotion?: () => boolean }).reducedMotion = () => true;
+    button.click();
+    tick(999);
+    expect(root.querySelector('.result')?.textContent).toBe('Dara goes first!');
+    expect(button.disabled).toBe(false);
+  });
+
   it('has a disabled Spin button when there are no names', () => {
     const root = document.createElement('main');
     render(root, []);

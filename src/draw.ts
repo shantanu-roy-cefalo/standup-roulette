@@ -1,6 +1,6 @@
 import { colorIndex, fitName, fontSizeFor, segmentLayout } from './wheel';
 
-export const PALETTE = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#2a9d8f'];
+export const PALETTE = ['#c8102e', '#1e7b34', '#3a50c4', '#b5510a', '#911eb4', '#1a7a6e'];
 
 const RIM_GAP = 4;
 const LABEL_INSET = 14;
@@ -10,8 +10,12 @@ export function drawWheel(
   ctx: CanvasRenderingContext2D,
   names: string[],
   rotation: number,
+  scale = 1,
 ): void {
-  const { width, height } = ctx.canvas;
+  // The canvas bitmap is `scale` times the CSS size, so draw in CSS pixels and let the transform enlarge them.
+  if (scale !== 1) ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  const width = ctx.canvas.width / scale;
+  const height = ctx.canvas.height / scale;
   const cx = width / 2;
   const cy = height / 2;
   const radius = Math.min(cx, cy) - RIM_GAP;

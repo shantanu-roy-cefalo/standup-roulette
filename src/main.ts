@@ -1,3 +1,4 @@
+import './style.css';
 import { render } from './app';
 import { parseNamesParam } from './names';
 

@@ -4,6 +4,14 @@ export function easeOut(t: number): number {
   return 1 - Math.pow(1 - c, 3);
 }
 
+export const SPIN_MS = 4000;
+export const REDUCED_SPIN_MS = 800;
+
+/** Spin length in milliseconds; short when the user prefers reduced motion. */
+export function spinDuration(reducedMotion: boolean): number {
+  return reducedMotion ? REDUCED_SPIN_MS : SPIN_MS;
+}
+
 export interface SpinOptions {
   from: number;
   to: number;
