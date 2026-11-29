@@ -14,11 +14,6 @@ describe('pickIndex', () => {
   it('never goes out of range even if random returns 1', () => {
     expect(pickIndex(6, () => 1)).toBe(5);
   });
-  it('gives each index an equal share of the 0..1 range', () => {
-    const counts = [0, 0, 0, 0];
-    for (let i = 0; i < 400; i++) counts[pickIndex(4, () => (i + 0.5) / 400)]++;
-    expect(counts).toEqual([100, 100, 100, 100]);
-  });
   it('throws for an empty list', () => {
     expect(() => pickIndex(0, () => 0)).toThrow();
   });

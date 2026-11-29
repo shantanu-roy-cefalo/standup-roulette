@@ -1,10 +1,6 @@
-import { colorIndex, fitName, fontSizeFor, segmentLayout } from './wheel';
+import { colorIndex, fitName, fontSizeFor } from './wheel';
 
 export const PALETTE = ['#c8102e', '#1e7b34', '#3a50c4', '#b5510a', '#911eb4', '#1a7a6e'];
-
-const RIM_GAP = 4;
-const LABEL_INSET = 14;
-const MAX_LABEL_CHARS = 14;
 
 export function drawWheel(
   ctx: CanvasRenderingContext2D,
@@ -18,30 +14,58 @@ export function drawWheel(
   const height = ctx.canvas.height / scale;
   const cx = width / 2;
   const cy = height / 2;
-  const radius = Math.min(cx, cy) - RIM_GAP;
+  const radius = Math.min(cx, cy) - 4;
   ctx.clearRect(0, 0, width, height);
 
-  segmentLayout(names.length, rotation).forEach((seg, i) => {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, radius, seg.start, seg.end);
-    ctx.closePath();
-    ctx.fillStyle = PALETTE[colorIndex(i, names.length, PALETTE.length)];
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+  const count = names.length;
+  for (let i = 0; i < count; i++) {
+    const size = 6.283185307179586 / count;
+    const offset = rotation - 1.5707963267948966 - 3.141592653589793 / count;
+    const start = i * size + offset;
+    const end = (i === count - 1 ? 6.283185307179586 : (i + 1) * size) + offset;
+    const mid = (start + end) / 2;
+    const a = ((mid % 6.283185307179586) + 6.283185307179586) % 6.283185307179586;
 
-    // Label along the segment's middle, reading outward (turned round on the left half).
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(seg.flip ? seg.mid + Math.PI : seg.mid);
-    ctx.textAlign = seg.flip ? 'left' : 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `bold ${fontSizeFor(names.length)}px sans-serif`;
-    const x = radius - LABEL_INSET;
-    ctx.fillText(fitName(names[i], MAX_LABEL_CHARS), seg.flip ? -x : x, 0);
-    ctx.restore();
-  });
+    if (a > 1.5707963267948966 && a < 4.71238898038469) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, start, end);
+      ctx.closePath();
+      ctx.fillStyle = PALETTE[colorIndex(i, count, PALETTE.length)];
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(mid + 3.141592653589793);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${fontSizeFor(count)}px sans-serif`;
+      ctx.fillText(fitName(names[i], 14), -(radius - 14), 0);
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, start, end);
+      ctx.closePath();
+      ctx.fillStyle = PALETTE[colorIndex(i, count, PALETTE.length)];
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(mid);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${fontSizeFor(count)}px sans-serif`;
+      ctx.fillText(fitName(names[i], 14), radius - 14, 0);
+      ctx.restore();
+    }
+  }
 }
