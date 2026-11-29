@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_NAMES, EMPTY_MESSAGE, render } from './app';
 import { MAX_NAME_LENGTH, STORAGE_KEY, type NameStorage } from './names';
 
@@ -309,5 +309,48 @@ describe('names list', () => {
     t = 10000;
     pending.splice(0).forEach((cb) => cb(t));
     expect(root.querySelector('.result')?.textContent).toBe('Cy goes first!');
+  });
+});
+
+describe('share link', () => {
+  const setClipboard = (value: unknown): void => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value });
+  };
+  afterEach(() => setClipboard(undefined));
+
+  it('copies a link with the current names and shows HTML names as text', async () => {
+    const copied: string[] = [];
+    setClipboard({ writeText: (t: string) => (copied.push(t), Promise.resolve()) });
+    const root = document.createElement('main');
+    render(root, ['Ana', '<b>Ben</b>'], undefined, null);
+    expect(root.querySelector('b')).toBeNull();
+    (root.querySelector('.share') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(root.querySelector('.share-status')?.textContent).toBe('Link copied.'));
+    expect(new URL(copied[0]).searchParams.get('names')).toBe('Ana,<b>Ben</b>');
+  });
+
+  it('shows the link as text when copying is not possible', async () => {
+    setClipboard(undefined);
+    const root = document.createElement('main');
+    render(root, ['Ana', 'Ben'], undefined, null);
+    (root.querySelector('.share') as HTMLButtonElement).click();
+    expect(root.querySelector('.share-status')?.textContent).toContain('names=Ana%2CBen');
+    setClipboard({ writeText: () => Promise.reject(new Error('denied')) });
+    (root.querySelector('.share') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(root.querySelector('.share-status')?.textContent).toContain('Could not copy'));
+  });
+
+  it('disables the button with no names and clears the status when the list changes', async () => {
+    setClipboard({ writeText: () => Promise.resolve() });
+    const empty = document.createElement('main');
+    render(empty, [], undefined, null);
+    expect((empty.querySelector('.share') as HTMLButtonElement).disabled).toBe(true);
+
+    const root = document.createElement('main');
+    render(root, ['Ana', 'Ben'], undefined, null);
+    (root.querySelector('.share') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(root.querySelector('.share-status')?.textContent).toBe('Link copied.'));
+    (root.querySelector('.remove') as HTMLButtonElement).click();
+    expect(root.querySelector('.share-status')?.textContent).toBe('');
   });
 });
