@@ -61,6 +61,12 @@ A Slack update never blocks the work. If the Slack connector is missing or a mes
 - One ticket per PR.
 - In cloud sessions, use the session's GitHub tools for pull requests and comments. The `gh pr` and `gh issue` commands are not available there.
 
+## Fixing review comments
+
+- A request written as a reply in a review thread, for example `@claude fix this`, is about that thread's finding only. Fix that one finding. Do not fix other findings on the PR unless the request names them.
+- A request in a general PR comment, outside any thread, covers what it names. If it names nothing, ask which findings to fix.
+- In your reply, list the other open findings you did not touch, so the reader knows they are still open.
+
 ## Definition of done
 
 - `npm test` passes.
