@@ -68,10 +68,6 @@ Move a ticket to "Ready for Claude" to have it built.
 
 Rank by severity, then by size (smallest first). If there are no new findings, post one line that says so.
 
-## 5. Findings report
-
-If the task gives you an existing artifact to keep current, update that artifact: the date, counts by category, and a table of all open findings with ticket links. Do not create a new artifact.
-
 ## Report
 
 End with: the number of findings, the tickets created, the duplicates skipped, and the Slack message link.
