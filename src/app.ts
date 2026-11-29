@@ -183,7 +183,7 @@ export function render(
   add.addEventListener('click', submit);
   form.addEventListener('submit', (e) => e.preventDefault());
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
       submit();
     }

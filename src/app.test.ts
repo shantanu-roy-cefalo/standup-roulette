@@ -252,6 +252,46 @@ describe('names list', () => {
     expect(input.value).toBe('half');
   });
 
+  it('does not add a name when Enter confirms an IME composition', () => {
+    const { input, items, type } = setup();
+    type('Gus');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
+    expect(items()).toEqual(DEFAULT_NAMES);
+  });
+
+  it('locks Add and remove during a spin and unlocks them afterwards', () => {
+    const root = document.createElement('main');
+    let t = 0;
+    const pending: ((x: number) => void)[] = [];
+    render(root, ['Ana', 'Ben'], {
+      random: () => 0.5,
+      now: () => t,
+      raf: (cb) => (pending.push(cb), pending.length),
+      caf: () => {},
+    }, memory());
+    const input = root.querySelector('input') as HTMLInputElement;
+    const add = root.querySelector('.add') as HTMLButtonElement;
+    const names = () => [...root.querySelectorAll('.names .name')].map((n) => n.textContent);
+    const removes = () => [...root.querySelectorAll('.names .remove')] as HTMLButtonElement[];
+
+    (root.querySelector('.spin') as HTMLButtonElement).click();
+    expect(add.disabled).toBe(true);
+    expect(input.disabled).toBe(true);
+    expect(removes().every((b) => b.disabled)).toBe(true);
+
+    input.value = 'Cy';
+    add.click();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    removes().forEach((b) => b.click());
+    expect(names()).toEqual(['Ana', 'Ben']);
+
+    t = 10000;
+    pending.splice(0).forEach((cb) => cb(t));
+    expect(add.disabled).toBe(false);
+    expect(input.disabled).toBe(false);
+    expect(removes().every((b) => !b.disabled)).toBe(true);
+  });
+
   it('winner still comes from the current list after an edit', () => {
     const root = document.createElement('main');
     let t = 0;
