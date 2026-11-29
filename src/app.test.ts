@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_NAMES, EMPTY_MESSAGE, render } from './app';
 import { MAX_NAME_LENGTH, STORAGE_KEY, type NameStorage } from './names';
+import { HISTORY_KEY } from './history';
 
 describe('render', () => {
   it('puts the app title in a heading inside the root element', () => {
@@ -352,5 +353,87 @@ describe('share link', () => {
     await vi.waitFor(() => expect(root.querySelector('.share-status')?.textContent).toBe('Link copied.'));
     (root.querySelector('.remove') as HTMLButtonElement).click();
     expect(root.querySelector('.share-status')?.textContent).toBe('');
+  });
+});
+
+describe('winner history', () => {
+  const memory = (initial: Record<string, string> = {}): NameStorage & { data: Record<string, string> } => {
+    const data = { ...initial };
+    return { data, getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => void (data[k] = v) };
+  };
+  const setup = (storage = memory(), names: string[] = ['Ana', 'Ben'], date = new Date(2026, 0, 5, 9, 15).getTime()) => {
+    let time = 0;
+    let id = 0;
+    const pending = new Map<number, (t: number) => void>();
+    const env = {
+      random: () => 0,
+      now: () => time,
+      date: () => date,
+      raf: (cb: (t: number) => void) => (pending.set(++id, cb), id),
+      caf: (i: number) => void pending.delete(i),
+    };
+    const root = document.createElement('main');
+    render(root, names, env, storage);
+    const spinOnce = () => {
+      (root.querySelector('.spin') as HTMLButtonElement).click();
+      for (let i = 0; i < 3; i++) {
+        time += 5000;
+        const cbs = [...pending.values()];
+        pending.clear();
+        cbs.forEach((cb) => cb(time));
+      }
+    };
+    const entries = () => [...root.querySelectorAll('.history li')].map((li) => li.textContent);
+    return { root, storage, spinOnce, entries };
+  };
+
+  it('starts empty', () => {
+    const { entries } = setup();
+    expect(entries()).toEqual([]);
+  });
+
+  it('adds the winner and the time after each spin, newest first', () => {
+    const { spinOnce, entries } = setup();
+    spinOnce();
+    expect(entries()).toEqual(['Ana, 09:15']);
+    spinOnce();
+    expect(entries()).toHaveLength(2);
+  });
+
+  it('shows at most 10 entries', () => {
+    const { spinOnce, entries } = setup();
+    for (let i = 0; i < 12; i++) spinOnce();
+    expect(entries()).toHaveLength(10);
+  });
+
+  it('is still there after a reload', () => {
+    const storage = memory();
+    setup(storage).spinOnce();
+    expect(JSON.parse(storage.data[HISTORY_KEY])).toHaveLength(1);
+    expect(setup(storage).entries()).toEqual(['Ana, 09:15']);
+  });
+
+  it('clears the history and the saved copy with the Clear history button', () => {
+    const storage = memory();
+    const { root, spinOnce, entries } = setup(storage);
+    spinOnce();
+    const clear = root.querySelector('.clear-history') as HTMLButtonElement;
+    expect(clear.textContent).toBe('Clear history');
+    clear.click();
+    expect(entries()).toEqual([]);
+    expect(JSON.parse(storage.data[HISTORY_KEY])).toEqual([]);
+  });
+
+  it('shows names as text only', () => {
+    const evil = '<img src=x onerror=alert(1)>';
+    const { root, spinOnce, entries } = setup(memory(), [evil, 'Ben']);
+    spinOnce();
+    expect(root.querySelector('.history img')).toBeNull();
+    expect(entries()).toEqual([`${evil}, 09:15`]);
+  });
+
+  it('ignores bad saved history', () => {
+    const { entries } = setup(memory({ [HISTORY_KEY]: 'nope' }));
+    expect(entries()).toEqual([]);
   });
 });

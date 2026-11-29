@@ -3,6 +3,7 @@ import { pickIndex } from './pick';
 import { startSpin } from './spin';
 import { MAX_NAMES, MAX_NAME_LENGTH, addName, buildShareUrl, loadNames, removeName, saveNames, type NameStorage } from './names';
 import { nextTarget } from './wheel';
+import { addEntry, clearHistory, formatEntry, loadHistory, saveHistory } from './history';
 
 export const APP_TITLE = 'Standup Roulette';
 export const EMPTY_MESSAGE = 'Add some names to get started';
@@ -14,6 +15,8 @@ const SPIN_MS = 4000;
 export interface Env {
   random: () => number;
   now: () => number;
+  /** Wall-clock time in milliseconds since the epoch, for the history. */
+  date?: () => number;
   raf: (cb: (time: number) => void) => number;
   caf: (id: number) => void;
 }
@@ -21,6 +24,7 @@ export interface Env {
 const browserEnv = (): Env => ({
   random: Math.random,
   now: () => performance.now(),
+  date: () => Date.now(),
   raf: (cb) => requestAnimationFrame(cb),
   caf: (id) => cancelAnimationFrame(id),
 });
@@ -47,6 +51,7 @@ export function render(
   storage: NameStorage | null = browserStorage(),
 ): void {
   let names = initial ? [...initial] : loadNames(storage, DEFAULT_NAMES);
+  let history = loadHistory(storage);
   let rotation = 0;
   let spinning = false;
   let ctx: CanvasRenderingContext2D | null = null;
@@ -101,7 +106,19 @@ export function render(
   shareStatus.setAttribute('aria-live', 'polite');
   shareStatus.style.cssText = 'text-align:center;min-height:1.5em;margin:0;overflow-wrap:anywhere';
 
-  root.replaceChildren(heading, stage, button, result, form, error, list, share, shareStatus);
+  const historyTitle = document.createElement('h2');
+  historyTitle.textContent = 'Last winners';
+  historyTitle.style.cssText = 'text-align:center;font-size:18px;margin:24px 0 8px';
+  const historyList = document.createElement('ul');
+  historyList.className = 'history';
+  historyList.style.cssText = 'list-style:none;padding:0;margin:8px auto;max-width:400px;text-align:center';
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.className = 'clear-history';
+  clear.textContent = 'Clear history';
+  clear.style.cssText = 'display:block;margin:8px auto;padding:6px 16px;font-size:14px';
+
+  root.replaceChildren(heading, stage, button, result, form, error, list, share, shareStatus, historyTitle, historyList, clear);
 
   function drawStage(): void {
     if (names.length === 0) {
@@ -161,6 +178,18 @@ export function render(
         return li;
       }),
     );
+  }
+
+  function drawHistory(): void {
+    historyList.replaceChildren(
+      ...history.map((entry) => {
+        const li = document.createElement('li');
+        li.textContent = formatEntry(entry);
+        li.style.cssText = 'overflow-wrap:anywhere;padding:2px 0';
+        return li;
+      }),
+    );
+    clear.disabled = history.length === 0;
   }
 
   function syncControls(): void {
@@ -236,6 +265,9 @@ export function render(
       onDone: () => {
         rotation %= 2 * Math.PI; // keep the angle small; the wheel looks the same
         result.textContent = `${winnerName} goes first!`;
+        history = addEntry(history, winnerName, (env.date ?? Date.now)());
+        saveHistory(storage, history);
+        drawHistory();
         spinning = false;
         drawList();
         syncControls();
@@ -243,7 +275,14 @@ export function render(
     });
   });
 
+  clear.addEventListener('click', () => {
+    history = clearHistory();
+    saveHistory(storage, history);
+    drawHistory();
+  });
+
   drawStage();
   drawList();
+  drawHistory();
   syncControls();
 }
