@@ -66,6 +66,7 @@ A Slack update never blocks the work. If the Slack connector is missing or a mes
 - A request written as a reply in a review thread, for example `@claude fix this`, is about that thread's finding only. Fix that one finding. Do not fix other findings on the PR unless the request names them.
 - A request in a general PR comment, outside any thread, covers what it names. If it names nothing, ask which findings to fix.
 - In your reply, list the other open findings you did not touch, so the reader knows they are still open.
+- Never write the mention itself (an at sign followed by `claude`) in a PR comment, review, commit message or PR body that you post. Automated comments appear under the repository owner's account, so the mention starts the Claude workflow by accident. Write "mention Claude" in words.
 
 ## Definition of done
 
