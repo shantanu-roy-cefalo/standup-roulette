@@ -3,6 +3,7 @@ import { pickIndex } from './pick';
 import { spinDuration, startSpin } from './spin';
 import { MAX_NAMES, MAX_NAME_LENGTH, addName, buildShareUrl, loadNames, removeName, saveNames, type NameStorage } from './names';
 import { nextTarget } from './wheel';
+import { startConfetti } from './confettiView';
 import { addEntry, clearHistory, formatEntry, loadHistory, saveHistory } from './history';
 
 export const APP_TITLE = 'Standup Roulette';
@@ -58,6 +59,7 @@ export function render(
   let spinning = false;
   let ctx: CanvasRenderingContext2D | null = null;
   let canvasScale = 1;
+  let stopConfetti: (() => void) | null = null;
 
   const heading = document.createElement('h1');
   heading.textContent = APP_TITLE;
@@ -267,6 +269,8 @@ export function render(
         spinning = false;
         drawList();
         syncControls();
+        stopConfetti?.(); // at most one burst at a time
+        stopConfetti = env.reducedMotion?.() ? null : startConfetti(env);
       },
     });
   });
