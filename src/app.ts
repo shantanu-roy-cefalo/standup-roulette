@@ -247,6 +247,8 @@ export function render(
     const winner = pickIndex(names.length, env.random);
     const target = nextTarget(rotation, winner, names.length);
     const winnerName = names[winner].trim();
+    stopConfetti?.(); // the old burst must not cover the wheel
+    stopConfetti = null;
     spinning = true;
     result.textContent = '';
     drawList();

@@ -45,12 +45,13 @@ describe('stepParticle', () => {
 });
 
 describe('createParticles', () => {
-  it('makes the requested number of particles inside the page, none outliving the burst', () => {
-    const ps = createParticles(40, 800, 600, () => 0.5);
+  it.each([0, 0.5, 0.999])('makes the requested number of particles above the page, none outliving the burst (random=%s)', (r) => {
+    const ps = createParticles(40, 800, 600, () => r);
     expect(ps).toHaveLength(40);
     for (const p of ps) {
       expect(p.x).toBeGreaterThanOrEqual(0);
       expect(p.x).toBeLessThanOrEqual(800);
+      expect(p.y).toBeLessThanOrEqual(0);
       expect(p.life).toBeGreaterThan(0);
       expect(p.life * 1000).toBeLessThanOrEqual(BURST_MS);
     }

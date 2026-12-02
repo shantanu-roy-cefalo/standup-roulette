@@ -160,6 +160,17 @@ describe('spin', () => {
       expect(confetti()).toHaveLength(0);
     });
 
+    it('removes the old confetti when the next spin starts', () => {
+      const { button, tick } = setup();
+      button.click();
+      tick(5000);
+      expect(confetti()).toHaveLength(1);
+      button.click();
+      expect(confetti()).toHaveLength(0);
+      tick(1000);
+      expect(confetti()).toHaveLength(0);
+    });
+
     it('skips the confetti when the user prefers reduced motion', () => {
       const { button, tick, env, pending } = setup();
       env.reducedMotion = () => true;
