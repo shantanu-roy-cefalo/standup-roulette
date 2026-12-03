@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_NAMES, EMPTY_MESSAGE, render, type Env } from './app';
 import { MAX_NAME_LENGTH, STORAGE_KEY, type NameStorage } from './names';
 import { HISTORY_KEY } from './history';
@@ -91,10 +91,12 @@ describe('spin', () => {
     tick(5000);
   });
 
-  it('requests no animation frame after the wheel stops', () => {
-    const { button, tick, requested, pending } = setup();
+  it('requests no animation frame after the wheel and the confetti stop', () => {
+    const { root, button, tick, requested, pending } = setup();
     button.click();
     tick(5000);
+    expect(root.querySelector('.result')?.textContent).toBe('Dara goes first!');
+    tick(2500); // the confetti burst is over
     const n = requested();
     expect(pending()).toBe(0);
     tick(1000);
@@ -108,6 +110,75 @@ describe('spin', () => {
     tick(999);
     expect(root.querySelector('.result')?.textContent).toBe('Dara goes first!');
     expect(button.disabled).toBe(false);
+  });
+
+  describe('confetti', () => {
+    beforeEach(() => document.querySelectorAll('canvas.confetti').forEach((c) => c.remove()));
+    const confetti = () => document.querySelectorAll('canvas.confetti');
+
+    it('shows no confetti while the wheel is spinning', () => {
+      const { button, tick } = setup();
+      button.click();
+      tick(2000);
+      expect(confetti()).toHaveLength(0);
+      tick(2100);
+    });
+
+    it('shows one full-page confetti canvas that ignores the pointer once the winner is announced', () => {
+      const { root, button, tick } = setup();
+      button.click();
+      tick(5000);
+      expect(root.querySelector('.result')?.textContent).toBe('Dara goes first!');
+      expect(confetti()).toHaveLength(1);
+      expect(confetti()[0].getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('removes the canvas after about two seconds and requests no more frames', () => {
+      const { button, tick, requested, pending } = setup();
+      button.click();
+      tick(5000);
+      tick(1000);
+      expect(confetti()).toHaveLength(1);
+      tick(1100);
+      expect(confetti()).toHaveLength(0);
+      const n = requested();
+      expect(pending()).toBe(0);
+      tick(1000);
+      expect(requested()).toBe(n);
+    });
+
+    it('shows confetti once for each spin', () => {
+      const { button, tick } = setup();
+      button.click();
+      tick(5000);
+      tick(2500);
+      expect(confetti()).toHaveLength(0);
+      button.click();
+      tick(5000);
+      expect(confetti()).toHaveLength(1);
+      tick(2500);
+      expect(confetti()).toHaveLength(0);
+    });
+
+    it('removes the old confetti when the next spin starts', () => {
+      const { button, tick } = setup();
+      button.click();
+      tick(5000);
+      expect(confetti()).toHaveLength(1);
+      button.click();
+      expect(confetti()).toHaveLength(0);
+      tick(1000);
+      expect(confetti()).toHaveLength(0);
+    });
+
+    it('skips the confetti when the user prefers reduced motion', () => {
+      const { button, tick, env, pending } = setup();
+      env.reducedMotion = () => true;
+      button.click();
+      tick(1000);
+      expect(confetti()).toHaveLength(0);
+      expect(pending()).toBe(0);
+    });
   });
 
   it('has a disabled Spin button when there are no names', () => {
